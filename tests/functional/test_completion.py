@@ -26,9 +26,8 @@ complete -o default -F _pip_completion pip""",
         "fish",
         """\
 function __fish_complete_pip
-    set -lx COMP_WORDS \\
-        (commandline --current-process --tokenize --cut-at-cursor) \\
-        (commandline --current-token --cut-at-cursor)
+    set -l tokens (commandline --current-process --tokenize --cut-at-cursor)
+    set -lx COMP_WORDS $tokens (commandline --current-token --cut-at-cursor)
     set -lx COMP_CWORD (math (count $COMP_WORDS) - 1)
     set -lx PIP_AUTO_COMPLETE 1
     set -l completions
@@ -37,7 +36,7 @@ function __fish_complete_pip
     else
         set completions ($COMP_WORDS[1])
     end
-    string split \\  -- $completions
+    string split \\  -- (string trim -r -c \\r -- $completions)
 end
 complete -fa "(__fish_complete_pip)" -c pip""",
     ),
@@ -117,6 +116,11 @@ def test_completion_for_supported_shells(
         # output assumes "pip"
         actual = actual.replace("pip.pyz", "pip")
     assert completion in actual, actual
+
+
+def test_fish_completion_from_module(script: PipTestEnvironment) -> None:
+    result = script.run("python", "-m", "pip", "completion", "--fish")
+    assert 'complete -fa "(__fish_complete_pip)" -c pip' in result.stdout.splitlines()
 
 
 @pytest.fixture(scope="session")

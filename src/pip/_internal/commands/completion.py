@@ -39,9 +39,8 @@ COMPLETION_SCRIPTS = {
     """,
     "fish": """
         function __fish_complete_pip
-            set -lx COMP_WORDS \\
-                (commandline --current-process --tokenize --cut-at-cursor) \\
-                (commandline --current-token --cut-at-cursor)
+            set -l tokens (commandline --current-process --tokenize --cut-at-cursor)
+            set -lx COMP_WORDS $tokens (commandline --current-token --cut-at-cursor)
             set -lx COMP_CWORD (math (count $COMP_WORDS) - 1)
             set -lx PIP_AUTO_COMPLETE 1
             set -l completions
@@ -50,7 +49,7 @@ COMPLETION_SCRIPTS = {
             else
                 set completions ($COMP_WORDS[1])
             end
-            string split \\  -- $completions
+            string split \\  -- (string trim -r -c \\r -- $completions)
         end
         complete -fa "(__fish_complete_pip)" -c {prog}
     """,
@@ -127,8 +126,12 @@ class CompletionCommand(Command):
         shells = COMPLETION_SCRIPTS.keys()
         shell_options = ["--" + shell for shell in sorted(shells)]
         if options.shell in shells:
+            prog = get_prog()
+            # Fish registers a command name, not a Python command line.
+            if options.shell == "fish" and prog.endswith(" -m pip"):
+                prog = "pip"
             script = textwrap.dedent(
-                COMPLETION_SCRIPTS.get(options.shell, "").format(prog=get_prog())
+                COMPLETION_SCRIPTS[options.shell].format(prog=prog)
             )
             print(BASE_COMPLETION.format(script=script, shell=options.shell))
             return SUCCESS
